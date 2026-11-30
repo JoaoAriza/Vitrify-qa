@@ -1,0 +1,12 @@
+# Regras padrão do gitleaks + uma exceção estreita: a senha do admin do BANCO DE TESTE
+# (qa-support/src/main/resources/qa.properties), que só existe no Postgres descartável do
+# env\docker-compose.test.yml. Só este valor, só neste arquivo — qualquer outro segredo
+# continua barrando o commit.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Senha do admin do banco de teste descartável (não é segredo)"
+condition = "AND"
+paths = ['''qa-support/src/main/resources/qa\.properties''']
+regexes = ['''^qa-vitrify-2026$''']

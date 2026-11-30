@@ -1,0 +1,24 @@
+# Banco do ambiente de teste do vitrify-qa (sobe com env\up.cmd).
+#
+# - Porta própria (5436) e projeto próprio: não encosta no Postgres de desenvolvimento (5435).
+# - Dados em tmpfs: cada "up" começa com o banco vazio; o Flyway do backend cria o esquema.
+# - Credenciais só de teste, vindas de qa-support/src/main/resources/qa.properties (o up.ps1
+#   exporta QA_DB_*). Bind em 127.0.0.1 (regra 1 do HANDOFF).
+name: vitrify-qa
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${QA_DB_NAME}
+      POSTGRES_USER: ${QA_DB_USER}
+      POSTGRES_PASSWORD: ${QA_DB_PASSWORD}
+    ports:
+      - "127.0.0.1:${QA_DB_PORT}:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${QA_DB_USER} -d ${QA_DB_NAME}"]
+      interval: 2s
+      timeout: 3s
+      retries: 30

@@ -1,0 +1,28 @@
+#!/bin/sh
+# Pre-commit do Vitrify (regras 5 e 9 do HANDOFF).
+# Ativado no clone com:  git config core.hooksPath .githooks
+#
+# 1) Recusa .env e env/.run/ (logs e arquivos do backend de teste) mesmo com `git add -f`.
+# 2) Roda o gitleaks só no que está staged.
+
+bloqueados=$(git diff --cached --name-only --diff-filter=ACMR \
+  | grep -E '(^|/)\.env($|\.)|^storage/|^env/\.run/' \
+  | grep -vE '(^|/)\.env\.example$')
+
+if [ -n "$bloqueados" ]; then
+  echo "pre-commit: arquivos proibidos no commit (segredos ou gerados pelo app):" >&2
+  echo "$bloqueados" | sed 's/^/  - /' >&2
+  echo "Tire do stage com: git rm --cached <arquivo>   (o arquivo continua no disco)" >&2
+  exit 1
+fi
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "pre-commit: gitleaks não encontrado no PATH — commit bloqueado." >&2
+  echo "Instale com: winget install Gitleaks.Gitleaks  (depois reabra o terminal)" >&2
+  exit 1
+fi
+
+if ! gitleaks git --pre-commit --staged --redact --no-banner; then
+  echo "pre-commit: o gitleaks encontrou um possível segredo. Commit bloqueado." >&2
+  exit 1
+fi

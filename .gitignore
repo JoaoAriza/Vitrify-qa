@@ -1,0 +1,13 @@
+# Maven
+target/
+
+# Ambiente de teste em execução: PIDs, logs, arquivos gerados pelo backend de teste
+env/.run/
+
+# IDEs
+.idea/
+.vscode/
+*.iml
+
+# Rastros do Playwright e afins
+*.log
