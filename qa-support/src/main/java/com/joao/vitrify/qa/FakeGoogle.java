@@ -1,0 +1,138 @@
+package com.joao.vitrify.qa;
+
+import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
+import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.options;
+
+import com.github.tomakehurst.wiremock.WireMockServer;
+import com.github.tomakehurst.wiremock.client.MappingBuilder;
+import com.github.tomakehurst.wiremock.verification.LoggedRequest;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/**
+ * O Google simulado (regra 4: nunca a API real). Um WireMock nesta JVM, na porta de
+ * {@code fake-google.port}, para onde o backend de teste aponta o Places e o Geocoding.
+ * Cada teste chama {@link #reset()} e diz o que o "Google" responde.
+ */
+public final class FakeGoogle {
+
+    public static final String SEARCH_TEXT = "/v1/places:searchText";
+    public static final String GEOCODE = "/maps/api/geocode/json";
+
+    private static final AtomicInteger PLACE_SEQUENCE = new AtomicInteger();
+    private static WireMockServer server;
+
+    private FakeGoogle() {
+    }
+
+    /** Sobe (uma vez por JVM) e zera stubs e histórico. */
+    public static synchronized FakeGoogle reset() {
+        if (server == null) {
+            server = new WireMockServer(options().bindAddress("127.0.0.1").port(QaConfig.fakeGooglePort()));
+            server.start();
+            Runtime.getRuntime().addShutdownHook(new Thread(server::stop));
+        }
+        server.resetAll();
+        return new FakeGoogle();
+    }
+
+    // ── Lugares ──────────────────────────────────────────────────────────────
+
+    /** Um estabelecimento em funcionamento, com celular único e cidade/UF nos componentes do endereço. */
+    public record Place(String id, String name, String phone, String city, String website) {
+
+        String json() {
+            return """
+                    {"id":%s,"displayName":{"text":%s,"languageCode":"pt-BR"},
+                     "formattedAddress":%s,
+                     "addressComponents":[
+                       {"longText":%s,"shortText":%s,"types":["administrative_area_level_2","political"]},
+                       {"longText":"Paraná","shortText":"PR","types":["administrative_area_level_1","political"]},
+                       {"longText":"Brasil","shortText":"BR","types":["country","political"]}],
+                     "primaryType":"bakery","businessStatus":"OPERATIONAL",
+                     "internationalPhoneNumber":%s,%s
+                     "rating":4.6,"userRatingCount":120,
+                     "googleMapsUri":%s}"""
+                    .formatted(Json.str(id), Json.str(name), Json.str("Av. Brasil, 100 - " + city + " - PR, Brasil"),
+                            Json.str(city), Json.str(city), Json.str(phone),
+                            website == null ? "" : "\"websiteUri\":" + Json.str(website) + ",",
+                            Json.str("https://maps.google.com/?cid=" + Math.abs(id.hashCode())));
+        }
+    }
+
+    /** Padaria sem site, celular novo, place_id desta execução. */
+    public static Place place(String name, String city) {
+        String id = "qa-" + TestData.RUN.toLowerCase(Locale.ROOT) + "-" + PLACE_SEQUENCE.incrementAndGet();
+        return new Place(id, name, TestData.mobileBr(), city, null);
+    }
+
+    /** N padarias "Padaria QA n" na cidade. */
+    public static List<Place> places(int count, String city) {
+        List<Place> list = new ArrayList<>();
+        for (int i = 1; i <= count; i++) {
+            list.add(place("Padaria " + TestData.RUN + " nº " + i, city));
+        }
+        return list;
+    }
+
+    // ── Respostas ────────────────────────────────────────────────────────────
+
+    /** O Text Search devolve estas páginas (a 1ª sem pageToken, as seguintes pelo token). */
+    public void searchReturns(List<List<Place>> pages) {
+        for (int i = 0; i < pages.size(); i++) {
+            String next = i < pages.size() - 1 ? "qa-token-" + (i + 2) : null;
+            MappingBuilder stub = post(urlEqualTo(SEARCH_TEXT));
+            stub = i == 0 ? stub.atPriority(5)
+                    : stub.atPriority(1).withRequestBody(matchingJsonPath("$.pageToken", equalTo("qa-token-" + (i + 1))));
+            server.stubFor(stub.willReturn(okJson(page(pages.get(i), next))));
+        }
+    }
+
+    /** O Geocoding acha a cidade neste retângulo (geometry.bounds). */
+    public void geocodeReturns(double south, double west, double north, double east, String formattedAddress) {
+        server.stubFor(get(urlPathEqualTo(GEOCODE)).willReturn(okJson("""
+                {"status":"OK","results":[{"formatted_address":%s,
+                  "geometry":{"location":{"lat":%s,"lng":%s},
+                    "bounds":{"southwest":{"lat":%s,"lng":%s},"northeast":{"lat":%s,"lng":%s}}}}]}"""
+                .formatted(Json.str(formattedAddress), (south + north) / 2, (west + east) / 2,
+                        south, west, north, east))));
+    }
+
+    public int searchRequests() {
+        return server.countRequestsMatching(postRequestedFor(urlEqualTo(SEARCH_TEXT)).build()).getCount();
+    }
+
+    public List<LoggedRequest> searchRequestsLogged() {
+        return server.findAll(postRequestedFor(urlEqualTo(SEARCH_TEXT)));
+    }
+
+    public int geocodeRequests() {
+        return server.countRequestsMatching(getRequestedFor(urlPathEqualTo(GEOCODE)).build()).getCount();
+    }
+
+    public List<LoggedRequest> geocodeRequestsLogged() {
+        return server.findAll(getRequestedFor(urlPathEqualTo(GEOCODE)));
+    }
+
+    private static String page(List<Place> places, String nextToken) {
+        StringBuilder json = new StringBuilder("{\"places\":[");
+        for (int i = 0; i < places.size(); i++) {
+            json.append(i == 0 ? "" : ",").append(places.get(i).json());
+        }
+        json.append(']');
+        if (nextToken != null) {
+            json.append(",\"nextPageToken\":").append(Json.str(nextToken));
+        }
+        return json.append('}').toString();
+    }
+}

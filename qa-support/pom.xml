@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.joao</groupId>
+        <artifactId>vitrify-qa</artifactId>
+        <version>1.0.0</version>
+    </parent>
+
+    <!--
+        O que as duas suítes compartilham: a configuração do ambiente (qa.properties), a sessão
+        HTTP "de navegador" (cookie de sessão + CSRF), o login que respeita o rate limit, os
+        ajustes de Configurações para os testes e o Google simulado (WireMock).
+    -->
+    <artifactId>qa-support</artifactId>
+
+    <dependencies>
+        <dependency>
+            <groupId>io.rest-assured</groupId>
+            <artifactId>rest-assured</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.wiremock</groupId>
+            <artifactId>wiremock-standalone</artifactId>
+        </dependency>
+    </dependencies>
+</project>
