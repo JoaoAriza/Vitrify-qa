@@ -1,0 +1,97 @@
+# vitrify-qa
+
+Suíte de testes do Vitrify **de fora para dentro** (HANDOFF §8, fase 9): **REST Assured + JUnit**
+nos endpoints e **Playwright Java** no navegador, contra um ambiente de teste isolado — banco
+descartável, Google simulado, WhatsApp interceptado. Nunca a API real do Google (regra 4), nada
+sai da máquina, e não importa nenhuma classe do Backend nem do Frontend.
+
+Pressupõe `Backend\` e `Frontend\` como pastas irmãs (`C:\Projetos\Vitrify\{Backend,Frontend,vitrify-qa}`).
+
+## Rodando
+
+```powershell
+env\up.cmd       # Postgres de teste + backend (compilado na hora) + frontend
+mvn test         # API, depois E2E
+env\down.cmd     # desliga tudo e apaga o banco de teste
+```
+
+- `env\up.cmd -SkipBuild` usa o jar que já está em `Backend\target` (sobe em ~20 s).
+- Só uma suíte: `mvn test -pl api-restassured -am` ou `mvn test -pl e2e-playwright -am`.
+- Logs do ambiente em `env\.run\` (backend.log, frontend.log). Se um E2E falhar, o trace do
+  Playwright fica em `e2e-playwright\target\playwright-traces\` (abra em https://trace.playwright.dev).
+
+Pré-requisitos: Docker Desktop ligado, Java 21, Maven, `npm install` já feito no `Frontend\` e o
+Chromium do Playwright que o backend usa (`chromium_headless_shell`; se faltar, veja "Primeira vez"
+no README do backend). Os E2E rodam headless; `-Dheadless=false` exige o Chromium completo
+(`install chromium` no lugar de `install --only-shell chromium`).
+
+## Ambiente de teste
+
+| Serviço | Endereço | O que é |
+|---|---|---|
+| Postgres | `127.0.0.1:5436` | `env\docker-compose.test.yml`, dados em tmpfs: cada `up` começa vazio |
+| Backend | `127.0.0.1:8091` | o jar do `..\Backend`, com o Google apontado para o simulado e o worker de vídeo desligado |
+| Frontend | `127.0.0.1:5175` | o Vite do `..\Frontend`, com o proxy para a 8091 |
+| Google simulado | `127.0.0.1:8099` | WireMock que **os próprios testes** sobem (Places e Geocoding) |
+
+Portas próprias: dá para rodar com o ambiente de desenvolvimento (8081 / 5174 / 5435) ligado. O
+`.env` do Backend não é lido — toda a configuração vem de `qa-support\src\main\resources\qa.properties`
+(fonte única do `up.ps1` e dos testes; qualquer valor pode ir na linha de comando: `-Dbackend.url=...`).
+São só valores de teste: o admin é do banco descartável e a chave do Google é falsa.
+
+## O que está coberto
+
+| Id | Caso |
+|---|---|
+| AUTH-01 | login abre a sessão (cookie HttpOnly + SameSite=Strict) e o logout fecha |
+| AUTH-02 | senha errada e e-mail desconhecido dão o mesmo 401 genérico |
+| AUTH-03 | sem sessão: 401 nas rotas da API e na prévia da vitrine |
+| AUTH-04 | POST sem o header do CSRF: 403, mesmo logado |
+| AUTH-05 | 6ª tentativa de login no minuto: 429 com Retry-After (até com a senha certa); depois volta |
+| CLI-01 | cadastro normaliza o telefone (E.164, celular) e deduz idioma e fuso pelo país |
+| CLI-02 | campos obrigatórios: 400 em ProblemDetail com o erro de cada campo |
+| CLI-03 | editar e excluir o cadastro |
+| CLI-04 | foto com extensão falsa recusada; imagem de verdade aceita e re-codificada |
+| VIT-01 | 3 modelos; PNG desktop 1440 px e mobile 390 px em 2x |
+| VIT-02 | `<script>` no nome do estabelecimento sai escapado na vitrine (regra 6) |
+| VIT-03 | ZIP do site com o `index.html` |
+| BUS-01 | 3 páginas = 60 resultados; field mask exato; chave só no header |
+| BUS-02 | importar vira cliente MAPS pré-preenchido; importar de novo liga ao mesmo cadastro |
+| BUS-03 | trava de cota: para exatamente no limite e recusa a busca seguinte sem chamar o Google |
+| BUS-04 | cidade inteira: estimativa antes (sem busca), Geocoding em cache, grade sem duplicatas |
+| FIL-01 | sem o primeiro contato, o link direto do WhatsApp é recusado (só pela Fila) |
+| FIL-02 | "Enviar agora": a Fila revalida a trava e devolve o wa.me com a mensagem em pt-BR e o PNG |
+| FIL-03 | "desfazer" em até 10 s: o envio deixa de contar e a vaga volta |
+| FIL-04 | limite diário: no limite, o próximo é recusado (409) |
+| FIL-05 | "não contatar" bloqueia o envio na hora |
+| RES-01 | resultado só depois do primeiro contato |
+| RES-02 | vídeo só depois do aceite (regra 10); o aceite vai para a timeline |
+| REL-01 | resumo e funil com os números exatos do que o teste fez |
+| REL-02 | CSV: UTF-8 com BOM, `;` e telefone protegido contra fórmula |
+| E2E-01 | **jornada completa pela tela**: login → busca (resultados em aba nova) → importar → gerar vitrines → "Enviar agora" (WhatsApp simulado, texto conferido) → "amostra aceita" → relatório filtrado pela cidade |
+| E2E-02 | rota protegida sem sessão leva ao login; senha errada mostra o erro e não entra |
+
+## Como a suíte foi pensada
+
+- **Rate limit do login** (5 tentativas/min por IP, certas ou erradas): uma sessão de admin por JVM,
+  reaproveitada por todos os testes; o login espera o Retry-After uma vez se tomar 429. O AUTH-05
+  roda por último (`@Order`) e espera o minuto virar antes de devolver o ambiente ao E2E.
+- **Sessão "de navegador"** (`qa-support/Session`): guarda os cookies e devolve o `XSRF-TOKEN` no
+  header `X-XSRF-TOKEN` em POST/PUT/DELETE, como o axios do frontend.
+- **Dados únicos por execução** (`TestData`): nomes, cidades, place_ids e celulares nunca se
+  repetem, então a suíte roda de novo no mesmo banco. Os relatórios são filtrados por uma cidade
+  só do teste, por isso os números são exatos. Cada execução gasta ~6 primeiros contatos do
+  limite de 50/dia: depois de umas 8 no mesmo dia, `env\down.cmd` + `env\up.cmd` zera tudo.
+- **Configurações para o teste** (`QaSettings`): janelas da Fila abertas o dia todo, todos os dias,
+  limite no teto e sem intervalo mínimo — a trava continua valendo (FIL-04, FIL-05 provam), só não
+  depende da hora em que a suíte roda.
+- **Google simulado** (`FakeGoogle`): cada teste diz o que o "Google" responde e confere o que
+  chegou nele (field mask, chave, retângulo da grade, quantas chamadas).
+- **E2E sem rede**: só `127.0.0.1` passa; o `wa.me` vira uma página falsa (o teste lê a URL e a
+  mensagem) e qualquer outro destino é bloqueado.
+
+## Commits
+
+Mesmo hook dos outros repositórios (`git config core.hooksPath .githooks`: gitleaks + bloqueio de
+`.env` e `env\.run\`). O `.gitleaks.toml` libera **só** a senha do admin do banco de teste, só no
+`qa.properties` — qualquer outro segredo continua barrando o commit.
