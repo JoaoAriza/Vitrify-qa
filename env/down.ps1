@@ -16,7 +16,7 @@ foreach ($target in @(@{ Name = 'frontend'; Marker = 'npm run dev' }, @{ Name = 
     if (Test-Path $pidFile) { Remove-Item $pidFile }
 }
 
-docker compose -f $ComposeFile down -v
+docker compose --progress plain -f $ComposeFile down -v
 $storage = Join-Path $RunDir 'storage'
 if (Test-Path $storage) { Remove-Item -Recurse -Force $storage }
 Write-Host 'Ambiente de teste desligado.'

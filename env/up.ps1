@@ -22,6 +22,14 @@ foreach ($port in @($BackendPort, $FrontendPort, $DbPort)) {
         throw "A porta $port ja esta em uso. Rode env\down.cmd (ou pare o que esta nela) antes."
     }
 }
+# O backend (PNG das vitrines) e os E2E usam o Chromium headless do Playwright: sem ele, avisa
+# ja aqui em vez de deixar testes falharem com 503 la na frente.
+$browsers = if ($env:PLAYWRIGHT_BROWSERS_PATH) { $env:PLAYWRIGHT_BROWSERS_PATH } else { Join-Path $env:LOCALAPPDATA 'ms-playwright' }
+if (-not (Get-ChildItem $browsers -Filter 'chromium_headless_shell-*' -Directory -ErrorAction SilentlyContinue)) {
+    throw ("Chromium do Playwright nao encontrado em $browsers. Instale uma vez, na pasta Backend:`n" +
+        '  mvn exec:java -e -D exec.mainClass=com.microsoft.playwright.CLI -D exec.args="install --only-shell chromium"')
+}
+
 New-Item -ItemType Directory -Force $RunDir | Out-Null
 $storage = Join-Path $RunDir 'storage'
 if (Test-Path $storage) { Remove-Item -Recurse -Force $storage }
@@ -52,7 +60,8 @@ function Wait-Url([string]$Url, [int]$Seconds) {
 }
 
 Write-Host "1/3 Postgres de teste (porta $DbPort)..."
-docker compose -f $ComposeFile up -d --wait
+# --progress plain: a animacao do compose redesenha as linhas de cima e apagava as mensagens.
+docker compose --progress plain -f $ComposeFile up -d --wait
 if ($LASTEXITCODE -ne 0) { throw 'docker compose falhou (o Docker Desktop esta ligado?).' }
 
 Write-Host "2/3 Backend (porta $BackendPort)..."
