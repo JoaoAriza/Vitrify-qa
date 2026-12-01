@@ -49,6 +49,8 @@ class JornadaCompletaTest extends E2eTest {
                 FakeGoogle.place(TestData.unique("Padaria Bom Dia"), city));
         google.searchReturns(List.of(places));
         FakeGoogle.Place lead = places.getFirst();
+        google.detailsReturn(lead, "\"delivery\":true,\"takeout\":true,\"dineIn\":true,"
+                + "\"accessibilityOptions\":{\"wheelchairAccessibleEntrance\":true}");
 
         // 1. Login pela tela
         loginUi(QaConfig.adminEmail(), QaConfig.adminPassword());
@@ -82,6 +84,12 @@ class JornadaCompletaTest extends E2eTest {
         button(results, "Gerar vitrines").click();
         assertThat(results.getByLabel(Pattern.compile("^Abrir a vitrine .+ em nova aba$")))
                 .hasCount(3, new LocatorAssertions.HasCountOptions().setTimeout(60_000));
+        // A vitrine vem completa: destaques, comodidades da aba "Sobre" e a nota do Google.
+        String previewUrl = admin.request().get("/api/clients/" + clientId + "/showcases")
+                .jsonPath().getString("[0].previewUrl");
+        then(admin.request().get(previewUrl).asString())
+                .contains("4,7 no Google", "Entrega · Para viagem · Refeição no local", "id=\"comodidades\"",
+                        "Entrada acessível para cadeira de rodas", "Ver avaliações no Google");
 
         // 5. Contato: "Enviar agora" passa pela Fila e abre o WhatsApp (simulado) com o texto em pt-BR
         link(results, "Contato").click();

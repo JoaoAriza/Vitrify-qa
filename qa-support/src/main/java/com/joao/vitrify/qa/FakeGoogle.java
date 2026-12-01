@@ -9,6 +9,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.options;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
@@ -112,6 +113,20 @@ public final class FakeGoogle {
                     "bounds":{"southwest":{"lat":%s,"lng":%s},"northeast":{"lat":%s,"lng":%s}}}}]}"""
                 .formatted(Json.str(formattedAddress), (south + north) / 2, (west + east) / 2,
                         south, west, north, east))));
+    }
+
+    /**
+     * Place Details do lugar (a importação consulta 1 vez): nota 4,7 com 443 avaliações, o link do
+     * Maps e os atributos da aba "Sobre" passados em JSON (ex.: "\"delivery\":true").
+     */
+    public void detailsReturn(Place place, String attributesJson) {
+        server.stubFor(get(urlPathEqualTo("/v1/places/" + place.id())).willReturn(okJson("""
+                {"id":%s,"rating":4.7,"userRatingCount":443,"googleMapsUri":"https://maps.google.com/?cid=4242",%s}"""
+                .formatted(Json.str(place.id()), attributesJson))));
+    }
+
+    public int detailsRequests() {
+        return server.countRequestsMatching(getRequestedFor(urlPathMatching("/v1/places/[^:]+")).build()).getCount();
     }
 
     public int searchRequests() {

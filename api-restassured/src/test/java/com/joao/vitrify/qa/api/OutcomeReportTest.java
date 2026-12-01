@@ -91,6 +91,29 @@ class OutcomeReportTest extends ApiTest {
     }
 
     @Test
+    @DisplayName("REL-03 todos os quadros da página de Relatórios respondem, até num período sem envio nenhum")
+    void todosOsQuadros() {
+        java.time.LocalDate today = java.time.LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo"));
+        // O período padrão da tela (últimos 30 dias) e um sem dado nenhum: a média de "liberação →
+        // envio" vinha nula do banco e o quadro da Fila do dia dava 500.
+        for (String[] period : new String[][] {{today.minusDays(29).toString(), today.toString()},
+                {"2020-01-01", "2020-01-31"}}) {
+            for (String report : List.of("summary", "funnel", "by-dimension?dim=template", "refusal-reasons",
+                    "timeseries?granularity=week", "send-timing", "queue", "maps-usage?months=12")) {
+                String[] parts = report.split("\\?");
+                var request = admin.request().queryParam("from", period[0]).queryParam("to", period[1]);
+                if (parts.length > 1) {
+                    String[] param = parts[1].split("=");
+                    request = request.queryParam(param[0], param[1]);
+                }
+                Response response = request.get("/api/reports/" + parts[0]);
+                assertThat(response.statusCode()).as(report + " " + period[0] + " → " + response.asString())
+                        .isEqualTo(200);
+            }
+        }
+    }
+
+    @Test
     @DisplayName("REL-02 CSV dos meus dados: UTF-8 com BOM, ';' e telefone protegido contra fórmula")
     void csv() {
         String city = TestData.city();

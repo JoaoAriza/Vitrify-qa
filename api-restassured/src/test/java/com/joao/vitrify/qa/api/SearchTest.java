@@ -74,11 +74,12 @@ class SearchTest extends ApiTest {
     }
 
     @Test
-    @DisplayName("BUS-02 importar vira cliente MAPS pré-preenchido; importar de novo liga ao mesmo cadastro")
+    @DisplayName("BUS-02 importar vira cliente MAPS pré-preenchido, com as comodidades e a nota do Google; de novo liga ao mesmo cadastro")
     void importar() {
         String city = TestData.city();
         FakeGoogle.Place place = FakeGoogle.place(TestData.unique("Padaria Estrela"), city);
         google.searchReturns(List.of(List.of(place)));
+        google.detailsReturn(place, "\"delivery\":true,\"takeout\":true,\"paymentOptions\":{\"acceptsNfc\":true}");
         String searchId = waitSearch(startSearch(searchJson(city, ""))).getString("id");
         String resultId = admin.request().get("/api/searches/" + searchId + "/results").jsonPath().getString("[0].id");
 
@@ -97,6 +98,11 @@ class SearchTest extends ApiTest {
         assertThat(client.getString("businessName")).isEqualTo(place.name());
         assertThat(client.getString("city")).isEqualTo(city);
         assertThat(client.getString("phoneE164")).isEqualTo("+" + TestData.digits(place.phone()));
+        // A aba "Sobre" do Google e a nota: 1 consulta de detalhes, só na primeira importação.
+        assertThat(client.getList("amenities")).containsExactly("TAKEOUT", "DELIVERY", "NFC");
+        assertThat(client.getDouble("googleRating")).isEqualTo(4.7);
+        assertThat(client.getBoolean("showGoogleRating")).isTrue();
+        assertThat(google.detailsRequests()).isEqualTo(1);
     }
 
     @Test
