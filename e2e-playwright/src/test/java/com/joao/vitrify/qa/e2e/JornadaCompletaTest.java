@@ -44,7 +44,7 @@ class JornadaCompletaTest extends E2eTest {
         String city = TestData.city();
         List<FakeGoogle.Place> places = List.of(
                 FakeGoogle.place(TestData.unique("Padaria Jornada"), city),
-                FakeGoogle.place(TestData.unique("Panificadora Estrela"), city),
+                FakeGoogle.place(TestData.unique("Panificadora Estrela"), city, "https://www.estrela-paes.com.br/"),
                 FakeGoogle.place(TestData.unique("Padaria Bom Dia"), city));
         google.searchReturns(List.of(places));
         FakeGoogle.Place lead = places.getFirst();
@@ -56,13 +56,17 @@ class JornadaCompletaTest extends E2eTest {
         // 2. Busca: os resultados abrem numa aba nova (aberta no próprio clique)
         page.navigate("/buscas");
         page.getByLabel("Estado / região").fill("PR");
-        page.getByLabel("Cidade", new Page.GetByLabelOptions().setExact(true)).fill("Maringá");
+        page.getByLabel("Cidade", new Page.GetByLabelOptions().setExact(true)).fill(city);
         page.getByLabel("Tipo de estabelecimento").selectOption("bakery");
         Page results = context.waitForPage(() -> button(page, "Buscar").click());
         results.waitForURL(Pattern.compile("/buscas/[0-9a-f-]{36}$"));
         assertThat(results.getByRole(AriaRole.STATUS).filter(new Locator.FilterOptions().setHasText("resultado(s)")))
                 .containsText("Concluída · 3 resultado(s)");
         then(google.searchRequests()).isEqualTo(1);
+        // Coluna Website: o endereço como o Maps mostra, abrindo em aba nova.
+        Locator withSite = results.getByRole(AriaRole.ROW).filter(new Locator.FilterOptions().setHasText(places.get(1).name()));
+        assertThat(withSite.getByRole(AriaRole.LINK, new Locator.GetByRoleOptions().setName("estrela-paes.com.br")))
+                .hasAttribute("target", "_blank");
 
         // 3. Importar o lead: vira cadastro e abre o formulário pré-preenchido
         Locator row = results.getByRole(AriaRole.ROW).filter(new Locator.FilterOptions().setHasText(lead.name()));

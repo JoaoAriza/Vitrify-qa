@@ -52,10 +52,11 @@ class SearchTest extends ApiTest {
     @Test
     @DisplayName("BUS-01 3 páginas viram 60 resultados, com o field mask exato e a chave só no header")
     void tresPaginas() {
-        List<FakeGoogle.Place> places = FakeGoogle.places(60, TestData.city());
+        String city = TestData.city();
+        List<FakeGoogle.Place> places = FakeGoogle.places(60, city);
         google.searchReturns(List.of(places.subList(0, 20), places.subList(20, 40), places.subList(40, 60)));
 
-        JsonPath search = waitSearch(startSearch(searchJson("Maringá", "")));
+        JsonPath search = waitSearch(startSearch(searchJson(city, "")));
 
         assertThat(search.getString("status")).isEqualTo("DONE");
         assertThat(search.getString("error")).isNull();
@@ -78,7 +79,7 @@ class SearchTest extends ApiTest {
         String city = TestData.city();
         FakeGoogle.Place place = FakeGoogle.place(TestData.unique("Padaria Estrela"), city);
         google.searchReturns(List.of(List.of(place)));
-        String searchId = waitSearch(startSearch(searchJson("Maringá", ""))).getString("id");
+        String searchId = waitSearch(startSearch(searchJson(city, ""))).getString("id");
         String resultId = admin.request().get("/api/searches/" + searchId + "/results").jsonPath().getString("[0].id");
 
         Response first = admin.request().post("/api/searches/" + searchId + "/results/" + resultId + "/import");
@@ -104,11 +105,12 @@ class SearchTest extends ApiTest {
         JsonPath usage = admin.request().get("/api/usage/maps").jsonPath();
         int used = usage.getInt("used");
         int hardLimit = usage.getInt("hardLimit");
-        List<FakeGoogle.Place> places = FakeGoogle.places(60, TestData.city());
+        String city = TestData.city();
+        List<FakeGoogle.Place> places = FakeGoogle.places(60, city);
         google.searchReturns(List.of(places.subList(0, 20), places.subList(20, 40), places.subList(40, 60)));
         setMapsLimit(used + 2);
         try {
-            JsonPath stopped = waitSearch(startSearch(searchJson("Maringá", "")));
+            JsonPath stopped = waitSearch(startSearch(searchJson(city, "")));
 
             assertThat(stopped.getString("status")).isEqualTo("DONE");
             assertThat(stopped.getInt("requestsUsed")).isEqualTo(2);
@@ -116,7 +118,7 @@ class SearchTest extends ApiTest {
             assertThat(stopped.getString("error")).isNotBlank();
             assertThat(google.searchRequests()).isEqualTo(2);
 
-            Response refused = admin.json(searchJson("Maringá", "")).post("/api/searches");
+            Response refused = admin.json(searchJson(city, "")).post("/api/searches");
             expectStatus(refused, 409);
             assertThat(refused.jsonPath().getString("detail")).contains("Limite local");
             assertThat(google.searchRequests()).isEqualTo(2);
@@ -162,6 +164,25 @@ class SearchTest extends ApiTest {
                 .hasSize(4)
                 .allSatisfy(r -> assertThat(r.getBodyAsString()).contains("\"locationRestriction\"").contains("\"rectangle\""));
         assertThat(google.geocodeRequests()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("BUS-05 resultado de outra cidade (nome da cidade na rua ou no nome) fica de fora e a busca conta quantos")
+    void outraCidadeFicaDeFora() {
+        String city = TestData.city();
+        String elsewhere = TestData.city();
+        FakeGoogle.Place here = FakeGoogle.place(TestData.unique("Padaria Daqui"), city);
+        // Como o caso real: "Padaria mercearia Chapecó", na Rua Chapecó de Mandaguaçu (PR).
+        FakeGoogle.Place there = FakeGoogle.place("Padaria mercearia " + city, elsewhere);
+        google.searchReturns(List.of(List.of(here, there)));
+
+        JsonPath search = waitSearch(startSearch(searchJson(city, "")));
+
+        assertThat(search.getString("status")).isEqualTo("DONE");
+        assertThat(search.getInt("resultsCount")).isEqualTo(1);
+        assertThat(search.getInt("outsideCity")).isEqualTo(1);
+        assertThat(admin.request().get("/api/searches/" + search.getString("id") + "/results").jsonPath()
+                .getList("placeId")).containsExactly(here.id());
     }
 
     private static void setMapsLimit(int limit) {

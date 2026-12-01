@@ -76,6 +76,12 @@ public final class FakeGoogle {
         return new Place(id, name, TestData.mobileBr(), city, null);
     }
 
+    /** Padaria com site (websiteUri), celular novo, place_id desta execução. */
+    public static Place place(String name, String city, String website) {
+        Place base = place(name, city);
+        return new Place(base.id(), base.name(), base.phone(), base.city(), website);
+    }
+
     /** N padarias "Padaria QA n" na cidade. */
     public static List<Place> places(int count, String city) {
         List<Place> list = new ArrayList<>();
