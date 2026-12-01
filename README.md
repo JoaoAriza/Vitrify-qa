@@ -56,7 +56,7 @@ São só valores de teste: o admin é do banco descartável e a chave do Google 
 | VIT-02 | `<script>` no nome do estabelecimento sai escapado na vitrine (regra 6) |
 | VIT-03 | ZIP do site com o `index.html` |
 | BUS-01 | 3 páginas = 60 resultados; field mask exato; chave só no header |
-| BUS-02 | importar vira cliente MAPS pré-preenchido; importar de novo liga ao mesmo cadastro |
+| BUS-02 | importar vira cliente MAPS pré-preenchido, com as comodidades da aba "Sobre" e a nota do Google (1 consulta de detalhes); importar de novo liga ao mesmo cadastro |
 | BUS-03 | trava de cota: para exatamente no limite e recusa a busca seguinte sem chamar o Google |
 | BUS-04 | cidade inteira: estimativa antes (sem busca), Geocoding em cache, grade sem duplicatas |
 | BUS-05 | resultado de outra cidade (nome da cidade na rua ou no nome do lugar) fica de fora e a busca conta quantos |
@@ -69,7 +69,8 @@ São só valores de teste: o admin é do banco descartável e a chave do Google 
 | RES-02 | vídeo só depois do aceite (regra 10); o aceite vai para a timeline |
 | REL-01 | resumo e funil com os números exatos do que o teste fez |
 | REL-02 | CSV: UTF-8 com BOM, `;` e telefone protegido contra fórmula |
-| E2E-01 | **jornada completa pela tela**: login → busca (resultados em aba nova, coluna Website com o endereço do site) → importar → gerar vitrines → "Enviar agora" (WhatsApp simulado, texto conferido) → "amostra aceita" → relatório filtrado pela cidade |
+| REL-03 | todos os quadros da página de Relatórios respondem, até num período sem envio nenhum |
+| E2E-01 | **jornada completa pela tela**: login → busca (resultados em aba nova, coluna Website com o endereço do site) → importar → gerar vitrines (com destaques, comodidades e a nota do Google) → "Enviar agora" (WhatsApp simulado, texto conferido) → "amostra aceita" → relatório filtrado pela cidade |
 | E2E-02 | rota protegida sem sessão leva ao login; senha errada mostra o erro e não entra |
 
 ## Como a suíte foi pensada
