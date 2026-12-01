@@ -11,6 +11,7 @@ import com.joao.vitrify.qa.Session;
 import com.joao.vitrify.qa.TestData;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
+import com.microsoft.playwright.assertions.LocatorAssertions;
 import com.microsoft.playwright.options.AriaRole;
 import java.net.URI;
 import java.net.URLDecoder;
@@ -75,10 +76,12 @@ class JornadaCompletaTest extends E2eTest {
         String clientId = results.url().substring(results.url().lastIndexOf('/') + 1);
         assertThat(results.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setLevel(1))).hasText(lead.name());
 
-        // 4. Vitrines: os 3 modelos
+        // 4. Vitrines: os 3 modelos. Passo pesado no servidor (renderiza os 3 e tira os PNGs; com o
+        // backend recém-iniciado, ainda sobe o Chromium dele): até 60 s.
         link(results, "Vitrines").click();
         button(results, "Gerar vitrines").click();
-        assertThat(results.getByLabel(Pattern.compile("^Abrir a vitrine .+ em nova aba$"))).hasCount(3);
+        assertThat(results.getByLabel(Pattern.compile("^Abrir a vitrine .+ em nova aba$")))
+                .hasCount(3, new LocatorAssertions.HasCountOptions().setTimeout(60_000));
 
         // 5. Contato: "Enviar agora" passa pela Fila e abre o WhatsApp (simulado) com o texto em pt-BR
         link(results, "Contato").click();
