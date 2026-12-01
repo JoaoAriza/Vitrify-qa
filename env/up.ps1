@@ -86,7 +86,9 @@ Start-Detached 'backend' @{
    '--app.video.worker-enabled=false') $RunDir
 
 Write-Host "3/3 Frontend (porta $FrontendPort)..."
-Start-Detached 'frontend' @{ BACKEND_URL = $Qa['backend.url'] } "npm run dev -- --port $FrontendPort" `
+# --bypass-lock: o Vite 8 recusa um 2o dev server do mesmo projeto, e o de desenvolvimento
+# (5174) pode estar ligado; aqui e outra porta e outro backend, entao nao ha conflito.
+Start-Detached 'frontend' @{ BACKEND_URL = $Qa['backend.url'] } "npm run dev -- --port $FrontendPort --bypass-lock" `
     (Join-Path $ProjectsRoot 'Frontend')
 
 Wait-Url "$($Qa['backend.url'])/actuator/health" 180
