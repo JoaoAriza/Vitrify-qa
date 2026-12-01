@@ -59,6 +59,7 @@ São só valores de teste: o admin é do banco descartável e a chave do Google 
 | BUS-02 | importar vira cliente MAPS pré-preenchido; importar de novo liga ao mesmo cadastro |
 | BUS-03 | trava de cota: para exatamente no limite e recusa a busca seguinte sem chamar o Google |
 | BUS-04 | cidade inteira: estimativa antes (sem busca), Geocoding em cache, grade sem duplicatas |
+| BUS-05 | resultado de outra cidade (nome da cidade na rua ou no nome do lugar) fica de fora e a busca conta quantos |
 | FIL-01 | sem o primeiro contato, o link direto do WhatsApp é recusado (só pela Fila) |
 | FIL-02 | "Enviar agora": a Fila revalida a trava e devolve o wa.me com a mensagem em pt-BR e o PNG |
 | FIL-03 | "desfazer" em até 10 s: o envio deixa de contar e a vaga volta |
@@ -68,7 +69,7 @@ São só valores de teste: o admin é do banco descartável e a chave do Google 
 | RES-02 | vídeo só depois do aceite (regra 10); o aceite vai para a timeline |
 | REL-01 | resumo e funil com os números exatos do que o teste fez |
 | REL-02 | CSV: UTF-8 com BOM, `;` e telefone protegido contra fórmula |
-| E2E-01 | **jornada completa pela tela**: login → busca (resultados em aba nova) → importar → gerar vitrines → "Enviar agora" (WhatsApp simulado, texto conferido) → "amostra aceita" → relatório filtrado pela cidade |
+| E2E-01 | **jornada completa pela tela**: login → busca (resultados em aba nova, coluna Website com o endereço do site) → importar → gerar vitrines → "Enviar agora" (WhatsApp simulado, texto conferido) → "amostra aceita" → relatório filtrado pela cidade |
 | E2E-02 | rota protegida sem sessão leva ao login; senha errada mostra o erro e não entra |
 
 ## Como a suíte foi pensada
