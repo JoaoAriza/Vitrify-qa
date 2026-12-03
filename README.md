@@ -55,13 +55,16 @@ São só valores de teste: o admin é do banco descartável e a chave do Google 
 | VIT-01 | 3 modelos; PNG desktop 1440 px e mobile 390 px em 2x |
 | VIT-02 | `<script>` no nome do estabelecimento sai escapado na vitrine (regra 6) |
 | VIT-03 | ZIP do site com o `index.html` |
+| VIT-04 | composição do serviço em lista, um preço por variação (`Small car £80 \| SUV £110`) e a categoria no idioma do cliente |
+| VIT-05 | aviso de privacidade no rodapé com a lei e a autoridade do país e os dados legais; página sem script, formulário nem iframe |
 | BUS-01 | 3 páginas = 60 resultados; field mask exato; chave só no header |
 | BUS-02 | importar vira cliente MAPS pré-preenchido, com as comodidades da aba "Sobre" e a nota do Google (1 consulta de detalhes); importar de novo liga ao mesmo cadastro |
 | BUS-03 | trava de cota: para exatamente no limite e recusa a busca seguinte sem chamar o Google |
 | BUS-04 | cidade inteira: estimativa antes (sem busca), Geocoding em cache, grade sem duplicatas |
 | BUS-05 | resultado de outra cidade (nome da cidade na rua ou no nome do lugar) fica de fora e a busca conta quantos |
+| BUS-06 | Reino Unido sem estado: a cidade vem em `postal_town`, a busca vai em inglês e diz as cidades que ficaram de fora |
 | FIL-01 | sem o primeiro contato, o link direto do WhatsApp é recusado (só pela Fila) |
-| FIL-02 | "Enviar agora": a Fila revalida a trava e devolve o wa.me com a mensagem em pt-BR e o PNG |
+| FIL-02 | "Enviar agora": a Fila revalida a trava e devolve o link do WhatsApp Web com a mensagem em pt-BR e o PNG |
 | FIL-03 | "desfazer" em até 10 s: o envio deixa de contar e a vaga volta |
 | FIL-04 | limite diário: no limite, o próximo é recusado (409) |
 | FIL-05 | "não contatar" bloqueia o envio na hora |
@@ -72,6 +75,7 @@ São só valores de teste: o admin é do banco descartável e a chave do Google 
 | REL-03 | todos os quadros da página de Relatórios respondem, até num período sem envio nenhum |
 | E2E-01 | **jornada completa pela tela**: login → busca (resultados em aba nova, coluna Website com o endereço do site) → importar → gerar vitrines (com destaques, comodidades e a nota do Google) → "Enviar agora" (WhatsApp simulado, texto conferido) → "amostra aceita" → relatório filtrado pela cidade |
 | E2E-02 | rota protegida sem sessão leva ao login; senha errada mostra o erro e não entra |
+| E2E-03 | "Colar lista" no cadastro: prévia, salvar e conferir nome, preços e composição no backend |
 
 ## Como a suíte foi pensada
 
@@ -89,7 +93,7 @@ São só valores de teste: o admin é do banco descartável e a chave do Google 
   depende da hora em que a suíte roda.
 - **Google simulado** (`FakeGoogle`): cada teste diz o que o "Google" responde e confere o que
   chegou nele (field mask, chave, retângulo da grade, quantas chamadas).
-- **E2E sem rede**: só `127.0.0.1` passa; o `wa.me` vira uma página falsa (o teste lê a URL e a
+- **E2E sem rede**: só `127.0.0.1` passa; o `web.whatsapp.com` vira uma página falsa (o teste lê a URL e a
   mensagem) e qualquer outro destino é bloqueado.
 
 ## Commits
