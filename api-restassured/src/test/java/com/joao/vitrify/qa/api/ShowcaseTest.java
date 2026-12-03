@@ -2,6 +2,7 @@ package com.joao.vitrify.qa.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.joao.vitrify.qa.Json;
 import com.joao.vitrify.qa.TestData;
 import io.restassured.path.json.JsonPath;
 import io.restassured.response.Response;
@@ -16,7 +17,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 
-/** HANDOFF §4.4 e fase 3: 3 modelos, PNG desktop/mobile, ZIP, nada de XSS na vitrine. */
+/** HANDOFF §4.4 e fase 3: 3 modelos, PNG desktop/mobile, ZIP, nada de XSS, composição e privacidade. */
 @Order(3)
 @DisplayName("VIT · vitrines")
 class ShowcaseTest extends ApiTest {
@@ -76,6 +77,47 @@ class ShowcaseTest extends ApiTest {
             }
         }
         assertThat(entries).anyMatch(name -> name.endsWith("index.html"));
+    }
+
+    @Test
+    @DisplayName("VIT-04 composição do serviço em lista, um preço por variação e a categoria no idioma do cliente")
+    void composicao() {
+        for (String html : carWashPages()) {
+            assertThat(html)
+                    .contains("<span>Exterior wash</span>", "<span>Vacuum cleaning</span>")
+                    .contains(">Small car £80<", ">SUV £110<")
+                    .contains("Car wash").doesNotContain("Lava-rápido");
+        }
+    }
+
+    @Test
+    @DisplayName("VIT-05 aviso de privacidade no rodapé, com a lei e a autoridade do país; nada de script, formulário ou iframe")
+    void privacidade() {
+        for (String html : carWashPages()) {
+            assertThat(html)
+                    .contains("id=\"privacidade\"", "UK GDPR", ">ICO</a>", "Company No. 01234567")
+                    // O que o aviso diz do site tem que ser verdade.
+                    .doesNotContainIgnoringCase("<script").doesNotContainIgnoringCase("<form")
+                    .doesNotContainIgnoringCase("<iframe");
+        }
+    }
+
+    /** As 3 vitrines de um lava-rápido britânico com composição, dois preços e dados legais. */
+    private static List<String> carWashPages() {
+        Response created = admin.json("""
+                        {"businessName":%s,"category":"Lava-rápido","countryCode":"GB","city":"Birmingham","phone":%s,
+                         "legalInfo":"Company No. 01234567",
+                         "services":[{"name":"Gold","price":"Small car £80 | SUV £110",
+                                      "includes":["Exterior wash","Vacuum cleaning"]}],
+                         "theme":{"primary":"#0f766e","mode":"light","fontPair":"moderna"}}"""
+                        .formatted(Json.str(TestData.unique("Gold Car Care")), Json.str(TestData.mobileUk())))
+                .post("/api/clients");
+        expectStatus(created, 201);
+        List<String> pages = generateShowcases(created.jsonPath().getString("id"))
+                .<String>getList("showcases.previewUrl").stream()
+                .map(url -> admin.request().get(url).asString()).toList();
+        assertThat(pages).hasSize(3);
+        return pages;
     }
 
     /** Largura no cabeçalho IHDR do PNG (bytes 16–19). */
