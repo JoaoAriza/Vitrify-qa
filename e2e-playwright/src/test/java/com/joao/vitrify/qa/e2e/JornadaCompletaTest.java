@@ -91,6 +91,12 @@ class JornadaCompletaTest extends E2eTest {
                 .contains("4,7 no Google", "Entrega · Para viagem · Refeição no local", "id=\"comodidades\"",
                         "Entrada acessível para cadeira de rodas", "Ver avaliações no Google");
 
+        // Nenhum vídeo sozinho: só o modelo escolhido entra na fila (o worker está desligado no teste).
+        then(results.getByText("Na fila para gerar.").count()).isZero();
+        button(results, "Gerar vídeo do modelo Moderno").click();
+        assertThat(results.getByText("Na fila para gerar.")).hasCount(1);
+        assertThat(results.getByText("O vídeo está no Moderno.")).hasCount(2);
+
         // 5. Contato: "Enviar agora" passa pela Fila e abre o WhatsApp (simulado) com o texto em pt-BR
         link(results, "Contato").click();
         Locator send = button(results, "Enviar agora");
