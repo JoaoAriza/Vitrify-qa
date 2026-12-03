@@ -102,6 +102,37 @@ class ShowcaseTest extends ApiTest {
         }
     }
 
+    @Test
+    @DisplayName("VIT-06 nenhum vídeo sozinho: o dono escolhe a vitrine, e escolher outra tira o vídeo da primeira")
+    void videoSoDaEscolhida() {
+        String id = createClient(TestData.unique("Studio Aurora"), "Maringá", TestData.mobileBr());
+        JsonPath generated = generateShowcases(id);
+        assertThat(generated.<String>getList("showcases.videoStatus")).containsOnlyNulls();
+        String first = generated.getString("showcases[0].id");
+        String second = generated.getString("showcases[1].id");
+
+        // O worker de vídeo está desligado no ambiente de teste: o pedido fica na fila.
+        Response chosen = admin.request().post("/api/showcases/" + first + "/video");
+        expectStatus(chosen, 202);
+        assertThat(chosen.jsonPath().getString("videoStatus")).isEqualTo("PENDENTE");
+        assertThat(withVideo(id)).containsExactly(first);
+
+        expectStatus(admin.request().post("/api/showcases/" + second + "/video"), 202);
+        assertThat(withVideo(id)).containsExactly(second);
+
+        // Versão nova: volta a esperar a escolha, e a antiga não gera mais vídeo.
+        generateShowcases(id);
+        assertThat(withVideo(id)).containsExactly(second);
+        expectStatus(admin.request().post("/api/showcases/" + first + "/video"), 409);
+    }
+
+    /** As vitrines do cliente, de todas as versões, que têm vídeo pedido. */
+    private static List<String> withVideo(String clientId) {
+        Response list = admin.request().get("/api/clients/" + clientId + "/showcases");
+        expectStatus(list, 200);
+        return list.jsonPath().getList("findAll { it.videoStatus != null }.id");
+    }
+
     /** As 3 vitrines de um lava-rápido britânico com composição, dois preços e dados legais. */
     private static List<String> carWashPages() {
         Response created = admin.json("""
