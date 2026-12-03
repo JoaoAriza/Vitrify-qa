@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * HANDOFF §4.5 e §4.9 (fases 4 e 4b): o primeiro contato só sai pela Fila do dia, a trava é
- * do backend (limite, "não contatar"), o wa.me leva a mensagem no idioma do cliente e o
+ * do backend (limite, "não contatar"), o link do WhatsApp Web leva a mensagem no idioma do cliente e o
  * "desfazer" devolve a vaga.
  */
 @Order(5)
@@ -33,7 +33,7 @@ class QueueContactTest extends ApiTest {
     }
 
     @Test
-    @DisplayName("FIL-02 \"Enviar agora\": a Fila revalida a trava e devolve o wa.me com a mensagem em pt-BR e o PNG")
+    @DisplayName("FIL-02 \"Enviar agora\": a Fila revalida a trava e devolve o link do WhatsApp Web com a mensagem em pt-BR e o PNG")
     void enviarAgora() {
         String phone = TestData.mobileBr();
         String name = TestData.unique("Padaria Aurora");
@@ -43,7 +43,7 @@ class QueueContactTest extends ApiTest {
         JsonPath opened = firstContact(clientId);
 
         String waUrl = opened.getString("waUrl");
-        String prefix = "https://wa.me/" + TestData.digits(phone) + "?text=";
+        String prefix = "https://web.whatsapp.com/send?phone=" + TestData.digits(phone) + "&text=";
         assertThat(waUrl).startsWith(prefix);
         String text = URLDecoder.decode(waUrl.substring(prefix.length()), StandardCharsets.UTF_8);
         assertThat(text).isEqualTo(opened.getString("message")).contains(name);

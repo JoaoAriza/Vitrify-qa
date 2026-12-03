@@ -27,7 +27,7 @@ import org.junit.jupiter.api.extension.ExtensionContext;
 
 /**
  * Base dos E2E: Chromium headless (o mesmo que o backend já baixou), um contexto novo por
- * teste e uma guarda de rede — só o frontend/backend de teste em 127.0.0.1 passam; o wa.me
+ * teste e uma guarda de rede — só o frontend/backend de teste em 127.0.0.1 passam; o WhatsApp
  * vira uma página falsa (nada vai para o WhatsApp) e qualquer outro destino é bloqueado.
  * Se o teste falhar, o trace do Playwright fica em target/playwright-traces.
  */
@@ -75,7 +75,7 @@ abstract class E2eTest {
         context.setDefaultTimeout(15_000);
         context.route("**/*", route -> {
             String url = route.request().url();
-            if (url.startsWith("https://wa.me/") || url.startsWith("https://api.whatsapp.com/")) {
+            if (url.startsWith("https://web.whatsapp.com/")) {
                 route.fulfill(new Route.FulfillOptions()
                         .setStatus(200).setContentType("text/html; charset=utf-8").setBody(WHATSAPP_STUB));
             } else if (isLocal(url)) {

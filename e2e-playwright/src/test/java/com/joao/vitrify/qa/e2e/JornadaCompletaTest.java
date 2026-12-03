@@ -96,11 +96,11 @@ class JornadaCompletaTest extends E2eTest {
         Locator send = button(results, "Enviar agora");
         assertThat(send).isEnabled();
         Page whatsapp = context.waitForPage(send::click);
-        whatsapp.waitForURL("https://wa.me/**");
+        whatsapp.waitForURL("https://web.whatsapp.com/send?**");
         URI wa = URI.create(whatsapp.url());
-        then(wa.getPath()).isEqualTo("/" + TestData.digits(lead.phone()));
-        then(wa.getRawQuery()).startsWith("text=");
-        String message = URLDecoder.decode(wa.getRawQuery().substring("text=".length()), StandardCharsets.UTF_8);
+        String query = "phone=" + TestData.digits(lead.phone()) + "&text=";
+        then(wa.getRawQuery()).startsWith(query);
+        String message = URLDecoder.decode(wa.getRawQuery().substring(query.length()), StandardCharsets.UTF_8);
         then(message).contains(lead.name());
         whatsapp.close();
         then(admin.request().get("/api/clients/" + clientId).jsonPath().getString("status")).isEqualTo("ENVIADO");
