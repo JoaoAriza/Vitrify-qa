@@ -49,23 +49,22 @@ public final class FakeGoogle {
 
     // ── Lugares ──────────────────────────────────────────────────────────────
 
-    /** Um estabelecimento em funcionamento, com celular único e cidade/UF nos componentes do endereço. */
-    public record Place(String id, String name, String phone, String city, String website) {
+    /**
+     * Um estabelecimento em funcionamento, com celular único.
+     *
+     * @param address o endereço e os componentes dele, em JSON: cada país guarda a cidade num campo
+     */
+    public record Place(String id, String name, String phone, String address, String website) {
 
         String json() {
             return """
                     {"id":%s,"displayName":{"text":%s,"languageCode":"pt-BR"},
-                     "formattedAddress":%s,
-                     "addressComponents":[
-                       {"longText":%s,"shortText":%s,"types":["administrative_area_level_2","political"]},
-                       {"longText":"Paraná","shortText":"PR","types":["administrative_area_level_1","political"]},
-                       {"longText":"Brasil","shortText":"BR","types":["country","political"]}],
+                     %s,
                      "primaryType":"bakery","businessStatus":"OPERATIONAL",
                      "internationalPhoneNumber":%s,%s
                      "rating":4.6,"userRatingCount":120,
                      "googleMapsUri":%s}"""
-                    .formatted(Json.str(id), Json.str(name), Json.str("Av. Brasil, 100 - " + city + " - PR, Brasil"),
-                            Json.str(city), Json.str(city), Json.str(phone),
+                    .formatted(Json.str(id), Json.str(name), address, Json.str(phone),
                             website == null ? "" : "\"websiteUri\":" + Json.str(website) + ",",
                             Json.str("https://maps.google.com/?cid=" + Math.abs(id.hashCode())));
         }
@@ -73,14 +72,35 @@ public final class FakeGoogle {
 
     /** Padaria sem site, celular novo, place_id desta execução. */
     public static Place place(String name, String city) {
-        String id = "qa-" + TestData.RUN.toLowerCase(Locale.ROOT) + "-" + PLACE_SEQUENCE.incrementAndGet();
-        return new Place(id, name, TestData.mobileBr(), city, null);
+        return new Place(nextId(), name, TestData.mobileBr(), """
+                "formattedAddress":%s,
+                "addressComponents":[
+                  {"longText":%s,"shortText":%s,"types":["administrative_area_level_2","political"]},
+                  {"longText":"Paraná","shortText":"PR","types":["administrative_area_level_1","political"]},
+                  {"longText":"Brasil","shortText":"BR","types":["country","political"]}]"""
+                .formatted(Json.str("Av. Brasil, 100 - " + city + " - PR, Brasil"), Json.str(city), Json.str(city)), null);
+    }
+
+    /** Padaria no Reino Unido: a cidade vem em postal_town, e o condado onde no Brasil vem o município. */
+    public static Place placeUk(String name, String town) {
+        return new Place(nextId(), name, TestData.mobileUk(), """
+                "formattedAddress":%s,
+                "addressComponents":[
+                  {"longText":%s,"shortText":%s,"types":["postal_town"]},
+                  {"longText":"West Midlands","shortText":"West Midlands","types":["administrative_area_level_2","political"]},
+                  {"longText":"England","shortText":"England","types":["administrative_area_level_1","political"]},
+                  {"longText":"United Kingdom","shortText":"GB","types":["country","political"]}]"""
+                .formatted(Json.str("100 High St, " + town + " B4 7SL, UK"), Json.str(town), Json.str(town)), null);
     }
 
     /** Padaria com site (websiteUri), celular novo, place_id desta execução. */
     public static Place place(String name, String city, String website) {
         Place base = place(name, city);
-        return new Place(base.id(), base.name(), base.phone(), base.city(), website);
+        return new Place(base.id(), base.name(), base.phone(), base.address(), website);
+    }
+
+    private static String nextId() {
+        return "qa-" + TestData.RUN.toLowerCase(Locale.ROOT) + "-" + PLACE_SEQUENCE.incrementAndGet();
     }
 
     /** N padarias "Padaria QA n" na cidade. */

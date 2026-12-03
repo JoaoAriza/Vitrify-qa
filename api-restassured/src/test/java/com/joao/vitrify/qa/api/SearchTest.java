@@ -191,6 +191,40 @@ class SearchTest extends ApiTest {
                 .getList("placeId")).containsExactly(here.id());
     }
 
+    @Test
+    @DisplayName("BUS-06 Reino Unido sem estado: a cidade vem em postal_town, a busca vai em inglês e diz as cidades que ficaram de fora")
+    void reinoUnido() {
+        // O caso real: "eletricista, Birmingham" lia o condado (West Midlands) e descartava tudo.
+        String town = TestData.city();
+        String elsewhere = TestData.city();
+        FakeGoogle.Place here = FakeGoogle.placeUk(TestData.unique("Crown Bakery"), town);
+        FakeGoogle.Place there = FakeGoogle.placeUk(TestData.unique("Mill Bakery"), elsewhere);
+        google.searchReturns(List.of(List.of(here, there)));
+        google.detailsReturn(here, "\"takeout\":true");
+
+        JsonPath search = waitSearch(startSearch("""
+                {"countryCode":"GB","region":null,"city":%s,"categoryLabel":"padaria","placesType":"bakery"}"""
+                .formatted(Json.str(town))));
+
+        assertThat(search.getString("status")).isEqualTo("DONE");
+        assertThat(search.getInt("resultsCount")).isEqualTo(1);
+        assertThat(search.getList("outsideCities.name")).containsExactly(elsewhere);
+        assertThat(google.searchRequestsLogged()).singleElement().satisfies(r -> {
+            JsonPath sent = new JsonPath(r.getBodyAsString());
+            assertThat(sent.getString("textQuery")).isEqualTo("Bakery, " + town + ", United Kingdom");
+            assertThat(sent.getString("languageCode")).isEqualTo("en");
+            assertThat(sent.getString("regionCode")).isEqualTo("GB");
+        });
+        String searchUrl = "/api/searches/" + search.getString("id");
+        String resultId = admin.request().get(searchUrl + "/results").jsonPath().getString("[0].id");
+        Response imported = admin.request().post(searchUrl + "/results/" + resultId + "/import");
+        expectStatus(imported, 200);
+        JsonPath client = admin.request().get("/api/clients/" + imported.jsonPath().getString("clientId")).jsonPath();
+        assertThat(client.getString("city")).isEqualTo(town);
+        assertThat(client.getString("region")).isEqualTo("England");
+        assertThat(client.getString("locale")).isEqualTo("en");
+    }
+
     private static void setMapsLimit(int limit) {
         expectStatus(admin.json("{\"mapsMonthlyLimitEnterprise\":%d,\"mapsMonthlyLimitEssentials\":null}".formatted(limit))
                 .put("/api/settings/maps"), 200);

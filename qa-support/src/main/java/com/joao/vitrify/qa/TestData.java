@@ -35,7 +35,12 @@ public final class TestData {
         return "+55 44 99" + digits.substring(0, 3) + "-" + digits.substring(3);
     }
 
-    /** Só os dígitos (E.164 sem o +), como no wa.me. */
+    /** Celular britânico: +44 7400 XXXXXX. */
+    public static String mobileUk() {
+        return "+44 7400 " + String.format("%06d", ThreadLocalRandom.current().nextInt(0, 1_000_000));
+    }
+
+    /** Só os dígitos (E.164 sem o +), como no link do WhatsApp. */
     public static String digits(String phone) {
         return phone.replaceAll("\\D", "");
     }
