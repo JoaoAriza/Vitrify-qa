@@ -57,6 +57,7 @@ São só valores de teste: o admin é do banco descartável e a chave do Google 
 | VIT-03 | ZIP do site com o `index.html` |
 | VIT-04 | composição do serviço em lista, um preço por variação (`Small car £80 \| SUV £110`) e a categoria no idioma do cliente |
 | VIT-05 | aviso de privacidade no rodapé com a lei e a autoridade do país e os dados legais; página sem script, formulário nem iframe |
+| VIT-06 | nenhum vídeo sozinho: "Gerar vídeo" põe só a vitrine escolhida na fila; escolher outra tira da primeira; versão antiga = 409 |
 | BUS-01 | 3 páginas = 60 resultados; field mask exato; chave só no header |
 | BUS-02 | importar vira cliente MAPS pré-preenchido, com as comodidades da aba "Sobre" e a nota do Google (1 consulta de detalhes); importar de novo liga ao mesmo cadastro |
 | BUS-03 | trava de cota: para exatamente no limite e recusa a busca seguinte sem chamar o Google |
