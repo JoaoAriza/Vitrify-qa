@@ -84,7 +84,7 @@ Start-Detached 'backend' @{
     STORAGE_DIR = $storage; GOOGLE_MAPS_API_KEY = $Qa['fake-google.api-key']
     TAVILY_API_KEY = $Qa['fake-web.api-key']
 } ("java -jar `"$($jar.FullName)`" --app.places.base-url=$google --app.geocoding.base-url=$google " +
-   "--app.web-search.base-url=$google --app.video.worker-enabled=false") $RunDir
+   "--app.web-search.base-url=$google --app.web-search.open-sites=false --app.video.worker-enabled=false") $RunDir
 
 Write-Host "3/3 Frontend (porta $FrontendPort)..."
 # --bypass-lock: o Vite 8 recusa um 2o dev server do mesmo projeto, e o de desenvolvimento

@@ -15,12 +15,15 @@ import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.options
 
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.client.MappingBuilder;
+import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 /**
  * O Google simulado (regra 4: nunca a API real). Um WireMock nesta JVM, na porta de
@@ -49,7 +52,7 @@ public final class FakeGoogle {
             Runtime.getRuntime().addShutdownHook(new Thread(server::stop));
         }
         server.resetAll();
-        server.stubFor(post(urlEqualTo(WEB_SEARCH)).atPriority(9).willReturn(okJson("{\"results\":[]}")));
+        server.stubFor(post(urlEqualTo(WEB_SEARCH)).atPriority(9).willReturn(webResults(List.of())));
         return new FakeGoogle();
     }
 
@@ -155,19 +158,27 @@ public final class FakeGoogle {
     public record WebPage(String title, String url, String content) {
     }
 
-    /** Pesquisar na web por este nome acha estas páginas. */
+    /** Pesquisar na web por este nome acha estas páginas, no meio das de outros. */
     public void webFinds(String name, List<WebPage> pages) {
-        String results = pages.stream()
-                .map(p -> "{\"title\":%s,\"url\":%s,\"content\":%s}"
-                        .formatted(Json.str(p.title()), Json.str(p.url()), Json.str(p.content())))
-                .collect(Collectors.joining(","));
         server.stubFor(post(urlEqualTo(WEB_SEARCH)).atPriority(1)
                 .withRequestBody(matchingJsonPath("$.query", containing(name)))
-                .willReturn(okJson("{\"results\":[" + results + "]}")));
+                .willReturn(webResults(pages)));
     }
 
-    public List<LoggedRequest> webRequestsLogged() {
-        return server.findAll(postRequestedFor(urlEqualTo(WEB_SEARCH)));
+    /** Sempre com 5 páginas de outros: com menos, o app entende que a busca falhou e pergunta de novo. */
+    private static ResponseDefinitionBuilder webResults(List<WebPage> pages) {
+        Stream<WebPage> others = IntStream.rangeClosed(1, 5)
+                .mapToObj(i -> new WebPage("Guia de padarias " + i, "https://guia" + i + ".example/padarias", "Padarias"));
+        return okJson("{\"results\":[" + Stream.concat(pages.stream(), others)
+                .map(p -> "{\"title\":%s,\"url\":%s,\"content\":%s}"
+                        .formatted(Json.str(p.title()), Json.str(p.url()), Json.str(p.content())))
+                .collect(Collectors.joining(",")) + "]}");
+    }
+
+    /** As perguntas sobre este nome: a verificação de uma busca anterior pode ainda estar rodando. */
+    public List<LoggedRequest> webRequestsLogged(String name) {
+        return server.findAll(postRequestedFor(urlEqualTo(WEB_SEARCH))
+                .withRequestBody(matchingJsonPath("$.query", containing(name))));
     }
 
     public int detailsRequests() {

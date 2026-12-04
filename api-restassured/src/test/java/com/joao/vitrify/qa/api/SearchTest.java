@@ -251,7 +251,8 @@ class SearchTest extends ApiTest {
         assertThat(results.getBoolean(found + ".web.website.sure")).isTrue();
         assertThat(results.getString(found + ".web.instagram.url")).startsWith("https://www.instagram.com/confeitariazumbira");
         // Quem já tem site no Maps não é pesquisado; e só o nome e a cidade saem daqui.
-        assertThat(google.webRequestsLogged()).singleElement().satisfies(r -> {
+        assertThat(google.webRequestsLogged("Padaria Estrela")).isEmpty();
+        assertThat(google.webRequestsLogged("Confeitaria Zumbira")).singleElement().satisfies(r -> {
             assertThat(r.getHeader("Authorization")).isEqualTo("Bearer " + QaConfig.fakeWebApiKey());
             assertThat(r.getBodyAsString()).contains("Confeitaria Zumbira").contains(city)
                     .doesNotContain(TestData.digits(hidden.phone())).doesNotContain(hidden.phone());

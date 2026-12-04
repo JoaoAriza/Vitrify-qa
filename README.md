@@ -30,7 +30,7 @@ no README do backend). Os E2E rodam headless; `-Dheadless=false` exige o Chromiu
 | Serviço | Endereço | O que é |
 |---|---|---|
 | Postgres | `127.0.0.1:5436` | `env\docker-compose.test.yml`, dados em tmpfs: cada `up` começa vazio |
-| Backend | `127.0.0.1:8091` | o jar do `..\Backend`, com o Google e a busca na web apontados para o simulado e o worker de vídeo desligado |
+| Backend | `127.0.0.1:8091` | o jar do `..\Backend`, com o Google e a busca na web apontados para o simulado, sem abrir os sites achados e com o worker de vídeo desligado |
 | Frontend | `127.0.0.1:5175` | o Vite do `..\Frontend`, com o proxy para a 8091 |
 | Google simulado | `127.0.0.1:8099` | WireMock que **os próprios testes** sobem (Places, Geocoding e a Tavily da verificação na web) |
 
