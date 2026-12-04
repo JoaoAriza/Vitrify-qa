@@ -27,7 +27,7 @@ class SearchTest extends ApiTest {
     static final String FIELD_MASK = "places.id,places.displayName,places.formattedAddress,"
             + "places.addressComponents,places.primaryType,places.businessStatus,"
             + "places.internationalPhoneNumber,places.websiteUri,places.rating,places.userRatingCount,"
-            + "places.regularOpeningHours,places.googleMapsUri,nextPageToken";
+            + "places.regularOpeningHours,places.googleMapsUri,places.location,nextPageToken";
 
     private FakeGoogle google;
 
