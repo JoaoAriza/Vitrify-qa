@@ -30,14 +30,14 @@ no README do backend). Os E2E rodam headless; `-Dheadless=false` exige o Chromiu
 | Serviço | Endereço | O que é |
 |---|---|---|
 | Postgres | `127.0.0.1:5436` | `env\docker-compose.test.yml`, dados em tmpfs: cada `up` começa vazio |
-| Backend | `127.0.0.1:8091` | o jar do `..\Backend`, com o Google apontado para o simulado e o worker de vídeo desligado |
+| Backend | `127.0.0.1:8091` | o jar do `..\Backend`, com o Google e a busca na web apontados para o simulado e o worker de vídeo desligado |
 | Frontend | `127.0.0.1:5175` | o Vite do `..\Frontend`, com o proxy para a 8091 |
-| Google simulado | `127.0.0.1:8099` | WireMock que **os próprios testes** sobem (Places e Geocoding) |
+| Google simulado | `127.0.0.1:8099` | WireMock que **os próprios testes** sobem (Places, Geocoding e a Tavily da verificação na web) |
 
 Portas próprias: dá para rodar com o ambiente de desenvolvimento (8081 / 5174 / 5435) ligado. O
 `.env` do Backend não é lido — toda a configuração vem de `qa-support\src\main\resources\qa.properties`
 (fonte única do `up.ps1` e dos testes; qualquer valor pode ir na linha de comando: `-Dbackend.url=...`).
-São só valores de teste: o admin é do banco descartável e a chave do Google é falsa.
+São só valores de teste: o admin é do banco descartável e as chaves do Google e da Tavily são falsas.
 
 ## O que está coberto
 
@@ -64,11 +64,13 @@ São só valores de teste: o admin é do banco descartável e a chave do Google 
 | BUS-04 | cidade inteira: estimativa antes (sem busca), Geocoding em cache, grade sem duplicatas |
 | BUS-05 | resultado de outra cidade (nome da cidade na rua ou no nome do lugar) fica de fora e a busca conta quantos |
 | BUS-06 | Reino Unido sem estado: a cidade vem em `postal_town`, a busca vai em inglês e diz as cidades que ficaram de fora |
+| BUS-07 | verificação na web depois da busca: acha o site e o Instagram que não estão no Maps, ignora o guia, só manda nome e cidade, e o cadastro importado já vem com os links |
 | FIL-01 | sem o primeiro contato, o link direto do WhatsApp é recusado (só pela Fila) |
 | FIL-02 | "Enviar agora": a Fila revalida a trava e devolve o link do WhatsApp Web com a mensagem em pt-BR e o PNG |
 | FIL-03 | "desfazer" em até 10 s: o envio deixa de contar e a vaga volta |
 | FIL-04 | limite diário: no limite, o próximo é recusado (409) |
 | FIL-05 | "não contatar" bloqueia o envio na hora |
+| FIL-06 | primeiro contato só com texto: pede para mandar o vídeo, sem imagem e sem frase de benefícios |
 | RES-01 | resultado só depois do primeiro contato |
 | RES-02 | vídeo só depois do aceite (regra 10); o aceite vai para a timeline |
 | REL-01 | resumo e funil com os números exatos do que o teste fez |
@@ -87,13 +89,14 @@ São só valores de teste: o admin é do banco descartável e a chave do Google 
   header `X-XSRF-TOKEN` em POST/PUT/DELETE, como o axios do frontend.
 - **Dados únicos por execução** (`TestData`): nomes, cidades, place_ids e celulares nunca se
   repetem, então a suíte roda de novo no mesmo banco. Os relatórios são filtrados por uma cidade
-  só do teste, por isso os números são exatos. Cada execução gasta ~6 primeiros contatos do
-  limite de 50/dia: depois de umas 8 no mesmo dia, `env\down.cmd` + `env\up.cmd` zera tudo.
+  só do teste, por isso os números são exatos. Cada execução gasta ~7 primeiros contatos do
+  limite de 50/dia: depois de umas 7 no mesmo dia, `env\down.cmd` + `env\up.cmd` zera tudo.
 - **Configurações para o teste** (`QaSettings`): janelas da Fila abertas o dia todo, todos os dias,
   limite no teto e sem intervalo mínimo — a trava continua valendo (FIL-04, FIL-05 provam), só não
   depende da hora em que a suíte roda.
 - **Google simulado** (`FakeGoogle`): cada teste diz o que o "Google" responde e confere o que
-  chegou nele (field mask, chave, retângulo da grade, quantas chamadas).
+  chegou nele (field mask, chave, retângulo da grade, quantas chamadas). A busca na web responde
+  "nada encontrado" se o teste não disser outra coisa.
 - **E2E sem rede**: só `127.0.0.1` passa; o `web.whatsapp.com` vira uma página falsa (o teste lê a URL e a
   mensagem) e qualquer outro destino é bloqueado.
 
