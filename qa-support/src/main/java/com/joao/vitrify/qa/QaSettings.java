@@ -31,10 +31,21 @@ public final class QaSettings {
 
     /** Limite de primeiros contatos por dia (1 a 50), sem intervalo mínimo. */
     public static void sendLimits(Session session, int dailyCap) {
+        sender(session, dailyCap, null);
+    }
+
+    /** Primeiro contato só com texto (true) ou texto + imagem (false, o padrão), no limite do dia. */
+    public static void firstContactTextOnly(Session session, boolean textOnly) {
+        sender(session, 50, textOnly);
+    }
+
+    /** firstContactTextOnly nulo = mantém como está. */
+    private static void sender(Session session, int dailyCap, Boolean firstContactTextOnly) {
         session.json("""
                         {"senderName":%s,"senderCompany":"Vitrify QA","signature":null,
-                         "dailySendCap":%d,"minSendIntervalMinutes":0,"noResponseDays":7}"""
-                        .formatted(Json.str(SENDER_NAME), dailyCap))
+                         "dailySendCap":%d,"minSendIntervalMinutes":0,"noResponseDays":7,
+                         "firstContactTextOnly":%s}"""
+                        .formatted(Json.str(SENDER_NAME), dailyCap, firstContactTextOnly))
                 .put("/api/settings")
                 .then().statusCode(200);
     }

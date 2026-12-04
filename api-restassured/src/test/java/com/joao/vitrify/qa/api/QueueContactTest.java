@@ -103,4 +103,20 @@ class QueueContactTest extends ApiTest {
         expectStatus(refused, 409);
         assertThat(refused.jsonPath().getString("detail")).contains("não contatar");
     }
+
+    @Test
+    @DisplayName("FIL-06 primeiro contato só com texto: pede para mandar o vídeo, sem imagem e sem frase de benefícios")
+    void primeiroContatoSoTexto() {
+        QaSettings.firstContactTextOnly(admin, true);
+        try {
+            JsonPath opened = firstContact(readyClient(TestData.city()));
+
+            assertThat(opened.getBoolean("textOnly")).isTrue();
+            assertThat(opened.getString("pngUrl")).isNull();
+            assertThat(opened.getString("followUp")).isNull();
+            assertThat(opened.getString("message")).contains(QaSettings.SENDER_NAME).contains("Posso mandar um vídeo curto");
+        } finally {
+            QaSettings.firstContactTextOnly(admin, false);
+        }
+    }
 }
