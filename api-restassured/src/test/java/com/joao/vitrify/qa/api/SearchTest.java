@@ -225,6 +225,46 @@ class SearchTest extends ApiTest {
         assertThat(client.getString("locale")).isEqualTo("en");
     }
 
+    @Test
+    @DisplayName("BUS-07 depois da busca, a verificação na web acha o site e o Instagram que não estão no Maps e ignora o guia")
+    void verificacaoNaWeb() {
+        String city = TestData.city();
+        FakeGoogle.Place hidden = FakeGoogle.place("Confeitaria Zumbira", city);
+        FakeGoogle.Place listed = FakeGoogle.place("Padaria Estrela", city, "https://www.estrela-paes.com.br/");
+        google.searchReturns(List.of(List.of(hidden, listed)));
+        google.detailsReturn(hidden, "\"delivery\":true");
+        google.webFinds("Confeitaria Zumbira", List.of(
+                new FakeGoogle.WebPage("Confeitaria Zumbira - Guia das Padarias",
+                        "https://www.guiadaspadarias.com.br/confeitaria-zumbira", "Telefone " + hidden.phone() + ", " + city),
+                new FakeGoogle.WebPage("Confeitaria Zumbira | Bolos e doces",
+                        "https://www.confeitariazumbira.com.br/cardapio", "Encomendas: " + hidden.phone()),
+                new FakeGoogle.WebPage("Confeitaria Zumbira (@confeitariazumbira) • Instagram",
+                        "https://www.instagram.com/confeitariazumbira/", "Bolos e doces em " + city)));
+
+        String searchUrl = "/api/searches/" + waitWebCheck(startSearch(searchJson(city, ""))).getString("id");
+
+        JsonPath results = admin.request().get(searchUrl + "/results").jsonPath();
+        String found = "find { it.placeId == '%s' }".formatted(hidden.id());
+        assertThat(results.getString(found + ".websiteUri")).as("no Google continua sem site").isNull();
+        assertThat(results.getString(found + ".websiteKind")).isEqualTo("SITE");
+        assertThat(results.getString(found + ".web.website.url")).isEqualTo("https://www.confeitariazumbira.com.br");
+        assertThat(results.getBoolean(found + ".web.website.sure")).isTrue();
+        assertThat(results.getString(found + ".web.instagram.url")).startsWith("https://www.instagram.com/confeitariazumbira");
+        // Quem já tem site no Maps não é pesquisado; e só o nome e a cidade saem daqui.
+        assertThat(google.webRequestsLogged()).singleElement().satisfies(r -> {
+            assertThat(r.getHeader("Authorization")).isEqualTo("Bearer " + QaConfig.fakeWebApiKey());
+            assertThat(r.getBodyAsString()).contains("Confeitaria Zumbira").contains(city)
+                    .doesNotContain(TestData.digits(hidden.phone())).doesNotContain(hidden.phone());
+        });
+
+        Response imported = admin.request()
+                .post(searchUrl + "/results/" + results.getString(found + ".id") + "/import");
+        expectStatus(imported, 200);
+        JsonPath client = admin.request().get("/api/clients/" + imported.jsonPath().getString("clientId")).jsonPath();
+        assertThat(client.getString("website")).isEqualTo("https://www.confeitariazumbira.com.br");
+        assertThat(client.getString("instagram")).contains("confeitariazumbira");
+    }
+
     private static void setMapsLimit(int limit) {
         expectStatus(admin.json("{\"mapsMonthlyLimitEnterprise\":%d,\"mapsMonthlyLimitEssentials\":null}".formatted(limit))
                 .put("/api/settings/maps"), 200);

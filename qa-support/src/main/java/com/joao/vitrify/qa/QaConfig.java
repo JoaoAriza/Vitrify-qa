@@ -44,6 +44,10 @@ public final class QaConfig {
         return get("fake-google.api-key");
     }
 
+    public static String fakeWebApiKey() {
+        return get("fake-web.api-key");
+    }
+
     public static String adminEmail() {
         return get("admin.email");
     }

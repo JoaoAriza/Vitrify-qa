@@ -87,4 +87,17 @@ abstract class ApiTest {
         }
         throw new AssertionError("A busca " + searchId + " não terminou em 30 s");
     }
+
+    /** A verificação na web começa quando a busca termina: espera as duas (até 30 s). */
+    protected static JsonPath waitWebCheck(String searchId) {
+        Instant deadline = Instant.now().plusSeconds(30);
+        while (Instant.now().isBefore(deadline)) {
+            JsonPath search = waitSearch(searchId);
+            if (!search.getBoolean("webCheck.running")) {
+                return search;
+            }
+            Api.sleep(Duration.ofMillis(200));
+        }
+        throw new AssertionError("A verificação na web da busca " + searchId + " não terminou em 30 s");
+    }
 }

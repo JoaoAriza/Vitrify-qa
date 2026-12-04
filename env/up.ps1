@@ -1,8 +1,8 @@
 <#
   Sobe o ambiente de teste do vitrify-qa, isolado do de desenvolvimento:
     1. Postgres descartavel (docker compose, 127.0.0.1:5436, dados em tmpfs)
-    2. Backend (jar do ..\Backend) em 127.0.0.1:8091, com o Google apontado para o simulado
-       (127.0.0.1:8099, que os proprios testes sobem) e o worker de video desligado
+    2. Backend (jar do ..\Backend) em 127.0.0.1:8091, com o Google e a busca na web apontados para
+       o simulado (127.0.0.1:8099, que os proprios testes sobem) e o worker de video desligado
     3. Frontend (Vite do ..\Frontend) em 127.0.0.1:5175, com o proxy para a 8091
 
   Backend e frontend sobem desacoplados deste terminal (Start-Process via ShellExecute, sem
@@ -82,8 +82,9 @@ Start-Detached 'backend' @{
     DB_NAME = $Qa['db.name']; DB_USERNAME = $Qa['db.user']; DB_PASSWORD = $Qa['db.password']
     ADMIN_EMAIL = $Qa['admin.email']; ADMIN_PASSWORD = $Qa['admin.password']
     STORAGE_DIR = $storage; GOOGLE_MAPS_API_KEY = $Qa['fake-google.api-key']
+    TAVILY_API_KEY = $Qa['fake-web.api-key']
 } ("java -jar `"$($jar.FullName)`" --app.places.base-url=$google --app.geocoding.base-url=$google " +
-   '--app.video.worker-enabled=false') $RunDir
+   "--app.web-search.base-url=$google --app.video.worker-enabled=false") $RunDir
 
 Write-Host "3/3 Frontend (porta $FrontendPort)..."
 # --bypass-lock: o Vite 8 recusa um 2o dev server do mesmo projeto, e o de desenvolvimento

@@ -1,5 +1,6 @@
 package com.joao.vitrify.qa;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
@@ -19,16 +20,20 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
 
 /**
  * O Google simulado (regra 4: nunca a API real). Um WireMock nesta JVM, na porta de
- * {@code fake-google.port}, para onde o backend de teste aponta o Places e o Geocoding.
- * Cada teste chama {@link #reset()} e diz o que o "Google" responde.
+ * {@code fake-google.port}, para onde o backend de teste aponta o Places, o Geocoding e a busca
+ * na web (Tavily). Cada teste chama {@link #reset()} e diz o que o "Google" responde; a web, sem
+ * nada dito, não acha ninguém.
  */
 public final class FakeGoogle {
 
     public static final String SEARCH_TEXT = "/v1/places:searchText";
     public static final String GEOCODE = "/maps/api/geocode/json";
+    /** A busca na web (Tavily), que roda sozinha depois de cada busca no Google. */
+    public static final String WEB_SEARCH = "/search";
 
     private static final AtomicInteger PLACE_SEQUENCE = new AtomicInteger();
     private static WireMockServer server;
@@ -44,6 +49,7 @@ public final class FakeGoogle {
             Runtime.getRuntime().addShutdownHook(new Thread(server::stop));
         }
         server.resetAll();
+        server.stubFor(post(urlEqualTo(WEB_SEARCH)).atPriority(9).willReturn(okJson("{\"results\":[]}")));
         return new FakeGoogle();
     }
 
@@ -143,6 +149,25 @@ public final class FakeGoogle {
         server.stubFor(get(urlPathEqualTo("/v1/places/" + place.id())).willReturn(okJson("""
                 {"id":%s,"rating":4.7,"userRatingCount":443,"googleMapsUri":"https://maps.google.com/?cid=4242",%s}"""
                 .formatted(Json.str(place.id()), attributesJson))));
+    }
+
+    /** Uma página que a busca na web devolve. */
+    public record WebPage(String title, String url, String content) {
+    }
+
+    /** Pesquisar na web por este nome acha estas páginas. */
+    public void webFinds(String name, List<WebPage> pages) {
+        String results = pages.stream()
+                .map(p -> "{\"title\":%s,\"url\":%s,\"content\":%s}"
+                        .formatted(Json.str(p.title()), Json.str(p.url()), Json.str(p.content())))
+                .collect(Collectors.joining(","));
+        server.stubFor(post(urlEqualTo(WEB_SEARCH)).atPriority(1)
+                .withRequestBody(matchingJsonPath("$.query", containing(name)))
+                .willReturn(okJson("{\"results\":[" + results + "]}")));
+    }
+
+    public List<LoggedRequest> webRequestsLogged() {
+        return server.findAll(postRequestedFor(urlEqualTo(WEB_SEARCH)));
     }
 
     public int detailsRequests() {
