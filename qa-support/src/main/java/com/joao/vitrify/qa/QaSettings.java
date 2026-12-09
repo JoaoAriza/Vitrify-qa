@@ -34,18 +34,18 @@ public final class QaSettings {
         sender(session, dailyCap, null);
     }
 
-    /** Primeiro contato só com texto (true) ou texto + imagem (false, o padrão), no limite do dia. */
-    public static void firstContactTextOnly(Session session, boolean textOnly) {
-        sender(session, 50, textOnly);
+    /** Jeito do primeiro contato: IMAGEM (o padrão), TEXTO ou VIDEO, no limite do dia. */
+    public static void firstContactMode(Session session, String mode) {
+        sender(session, 50, mode);
     }
 
-    /** firstContactTextOnly nulo = mantém como está. */
-    private static void sender(Session session, int dailyCap, Boolean firstContactTextOnly) {
+    /** firstContactMode nulo = mantém como está. */
+    private static void sender(Session session, int dailyCap, String firstContactMode) {
         session.json("""
                         {"senderName":%s,"senderCompany":"Vitrify QA","signature":null,
                          "dailySendCap":%d,"minSendIntervalMinutes":0,"noResponseDays":7,
-                         "firstContactTextOnly":%s}"""
-                        .formatted(Json.str(SENDER_NAME), dailyCap, firstContactTextOnly))
+                         "firstContactMode":%s}"""
+                        .formatted(Json.str(SENDER_NAME), dailyCap, Json.str(firstContactMode)))
                 .put("/api/settings")
                 .then().statusCode(200);
     }
