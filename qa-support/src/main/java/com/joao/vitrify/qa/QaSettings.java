@@ -5,7 +5,7 @@ import java.util.List;
 /**
  * Ajusta Configurações do banco de teste para a trava de envio não depender de quando a
  * suíte roda: janelas abertas o dia todo, todos os dias; limite no teto (50); sem intervalo
- * mínimo; freio e diversificação neutros. A trava em si continua valendo (os testes provam).
+ * mínimo nem limite por hora; freio e diversificação neutros. A trava em si continua valendo (os testes provam).
  */
 public final class QaSettings {
 
@@ -29,7 +29,7 @@ public final class QaSettings {
                 .then().statusCode(200);
     }
 
-    /** Limite de primeiros contatos por dia (1 a 50), sem intervalo mínimo. */
+    /** Limite de primeiros contatos por dia (1 a 50), sem intervalo mínimo nem limite por hora. */
     public static void sendLimits(Session session, int dailyCap) {
         sender(session, dailyCap, null);
     }
@@ -43,7 +43,7 @@ public final class QaSettings {
     private static void sender(Session session, int dailyCap, String firstContactMode) {
         session.json("""
                         {"senderName":%s,"senderCompany":"Vitrify QA","signature":null,
-                         "dailySendCap":%d,"minSendIntervalMinutes":0,"noResponseDays":7,
+                         "dailySendCap":%d,"minSendIntervalMinutes":0,"hourlySendCap":0,"noResponseDays":7,
                          "firstContactMode":%s}"""
                         .formatted(Json.str(SENDER_NAME), dailyCap, Json.str(firstContactMode)))
                 .put("/api/settings")

@@ -92,7 +92,7 @@ São só valores de teste: o admin é do banco descartável e as chaves do Googl
   só do teste, por isso os números são exatos. Cada execução gasta ~7 primeiros contatos do
   limite de 50/dia: depois de umas 7 no mesmo dia, `env\down.cmd` + `env\up.cmd` zera tudo.
 - **Configurações para o teste** (`QaSettings`): janelas da Fila abertas o dia todo, todos os dias,
-  limite no teto e sem intervalo mínimo — a trava continua valendo (FIL-04, FIL-05 provam), só não
+  limite no teto, sem intervalo mínimo e sem limite por hora — a trava continua valendo (FIL-04, FIL-05 provam), só não
   depende da hora em que a suíte roda.
 - **Google simulado** (`FakeGoogle`): cada teste diz o que o "Google" responde e confere o que
   chegou nele (field mask, chave, retângulo da grade, quantas chamadas). A busca na web responde
